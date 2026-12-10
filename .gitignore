@@ -1,0 +1,17 @@
+private/
+.env
+*.pem
+*service*.json
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.streamlit/secrets.toml
+# Playwright authentication state (including atomic login writes)
+naver*.json*
+*storage_state*.json*
+playwright/.auth/
+# Google OAuth client and refresh-token files
+google-client*.json
+google-token*.json*
+client_secret*.json

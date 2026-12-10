@@ -1,0 +1,73 @@
+# Asia/Seoul Sunday 20:10 = Sunday 11:10 UTC.
+# Change schedule using: python -m club.schedule --weekday sun --time 20:10
+services:
+  - type: cron
+    name: club-review-crawl
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m club.crawl --trigger scheduled --require-database
+    schedule: "10 11 * * 0"
+    envVars:
+      - key: MODE
+        value: live
+      - key: SINK
+        value: google
+      - key: TZ
+        value: Asia/Seoul
+      - key: NAVER_SESSION_FILE
+        value: /etc/secrets/naver.json
+      - key: MAX_PAGES
+        value: "100"
+      - key: DATABASE_URL
+        sync: false
+      - key: STUDY_ID
+        sync: false
+      - key: TASK_ID
+        sync: false
+      - key: MEMBERS_ID
+        sync: false
+      - key: BOARD_TASK_URL
+        value: https://cafe.naver.com/f-e/cafes/31830945/menus/1
+      - key: BOARD_TECH_URL
+        value: https://cafe.naver.com/f-e/cafes/31830945/menus/2
+      - key: BOARD_MENTOR_URL
+        value: https://cafe.naver.com/f-e/cafes/31830945/menus/3
+      - key: NOTIFY_CHANNEL
+        value: webhook
+      - key: NOTIFY_WEBHOOK_URL
+        sync: false
+# Add naver.json as a runtime Secret File in the provider dashboard, never in Git.
+# The crawler does not need a Google service account/key.
+
+  - type: web
+    name: club-review-dashboard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PORT
+        value: "8501"
+      - key: MODE
+        value: live
+      - key: SINK
+        value: google
+      - key: REMOTE_UI
+        value: "1"
+      - key: TZ
+        value: Asia/Seoul
+      - key: DATABASE_URL
+        sync: false
+      - key: STUDY_ID
+        sync: false
+      - key: TASK_ID
+        sync: false
+      - key: MEMBERS_ID
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/service.json
+      - key: AI_MODE
+        value: "off"
+# Dashboard: add service.json as a runtime Secret File. It does not need naver.json.

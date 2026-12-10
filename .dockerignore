@@ -1,0 +1,12 @@
+*
+!app.py
+!requirements.txt
+!club.json
+!club/
+!club/*.py
+!templates/
+!demo/
+!.streamlit/
+!.streamlit/config.toml
+club/__pycache__/
+.streamlit/secrets.toml
