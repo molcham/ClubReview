@@ -10,11 +10,12 @@ RUN apt-get update \
     && pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium \
     && chmod -R a+rX /opt/playwright \
-    && useradd --create-home operator \
+    && groupadd --gid 1000 clubreview \
+    && useradd --uid 1000 --gid clubreview --create-home clubreview \
     && rm -rf /var/lib/apt/lists/*
-COPY --chown=operator:operator . .
-RUN mkdir -p private && chown operator private
-USER operator
+COPY --chown=clubreview:clubreview . .
+RUN mkdir -p private && chown clubreview:clubreview private
+USER clubreview
 ENV REMOTE_UI=1
 EXPOSE 8501
 CMD ["python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true"]
