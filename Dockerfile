@@ -5,7 +5,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
     PYTHONUNBUFFERED=1 \
     TZ=Asia/Seoul
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium \
     && chmod -R a+rX /opt/playwright \
     && useradd --create-home operator \
