@@ -14,6 +14,11 @@
 
 <img width="35%" alt="자동화 도구에서 확인한 네이버 카페 게시글 수집 결과" src="https://github.com/user-attachments/assets/8cafae22-26d1-4b4c-af1c-68765f75d372" />
 
+#### 결과 확인 후 구글 시트 자동 업데이트
+
+<img height="35%" alt="스크린샷 2026-12-11 오후 2 11 07" src="https://github.com/user-attachments/assets/a39b1545-2f42-4a48-a97b-ef65017e44c5" />
+
+
 ## 1. 먼저 실행하기
 
 Python 3.11 또는 3.12를 권장합니다. 압축을 전부 풀고 해당 폴더에서 실행하세요. 첫 설치에는 인터넷이 필요합니다.
