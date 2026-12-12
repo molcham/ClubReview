@@ -6,7 +6,7 @@
 
 [ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
 
-운영진은 별도로 전달받은 관리자 비밀번호로 로그인합니다.
+- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
 
 ### 실제 네이버 카페 게시글
 
