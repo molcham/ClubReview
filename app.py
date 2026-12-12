@@ -55,8 +55,9 @@ STAGE = {
     "released": "대기 해제",
 }
 DEST = "Google Sheets" if SINK == "google" else "로컬 Excel"
+READ_ONLY = os.getenv("READ_ONLY", "0") == "1"
 AI = os.getenv("AI_MODE", "off")
-AI_READY = AI in ("text", "vision") and bool(os.getenv("OPENAI_API_KEY"))
+AI_READY = not READ_ONLY and AI in ("text", "vision") and bool(os.getenv("OPENAI_API_KEY"))
 
 
 def plain(text):
@@ -159,18 +160,24 @@ def navigation():
         st.caption(
             f"{COHORT}　·　{'가상 게시글' if MODE == 'demo' else '네이버 카페'}　·　{DEST}"
         )
+        menus = ["인증 게시글"] if READ_ONLY else ["인증 게시글", "주차별 기록", "반영 이력"]
         page = st.radio(
             "메뉴",
-            ["인증 게시글", "주차별 기록", "반영 이력"],
+            menus,
             label_visibility="collapsed",
         )
         st.divider()
         crawl_health()
-        actor = st.text_input("검토자 이름", os.getenv("OPERATOR", "운영지원팀"))
+        actor = ""
+        if READ_ONLY:
+            st.caption("읽기 전용")
+        else:
+            actor = st.text_input("검토자 이름", os.getenv("OPERATOR", "운영지원팀"))
         if st.button("목록 새로고침", width="stretch"):
             back()
         if (
-            MODE == "live"
+            not READ_ONLY
+            and MODE == "live"
             and os.getenv("REMOTE_UI") != "1"
             and st.button("카페 글 수집", width="stretch")
         ):
@@ -192,11 +199,13 @@ def navigation():
         if st.session_state.get("report"):
             st.text(st.session_state.report)
         st.caption(
-            ("AI " + AI + " 사용 가능" if AI_READY else "규칙으로 주차와 이름 추천")
+            ("PostgreSQL" if DB else "SQLite")
+            if READ_ONLY
+            else ("AI " + AI + " 사용 가능" if AI_READY else "규칙으로 주차와 이름 추천")
             + "　·　"
             + ("PostgreSQL" if DB else "SQLite")
         )
-        if SINK == "google":
+        if not READ_ONLY and SINK == "google":
             for k, v in IDS.items():
                 st.link_button(
                     {"study": "스터디", "members": "활동 인원", "task": "과제"}[k]
@@ -213,7 +222,9 @@ def inbox(posts):
     label("REVIEW INBOX　 /　 " + COHORT)
     st.title("인증 게시글")
     st.caption(
-        "게시글을 열어 근거와 대상을 확인하세요. 승인한 기록만 " + DEST + "에 반영됩니다."
+        "읽기 전용 모드입니다. 게시글과 증빙을 열어 확인할 수 있습니다."
+        if READ_ONLY
+        else "게시글을 열어 근거와 대상을 확인하세요. 승인한 기록만 " + DEST + "에 반영됩니다."
     )
     for c, (k, title) in zip(
         st.columns(4),
@@ -407,6 +418,9 @@ def detail(s, p, actor):
         if MODE == "demo":
             st.caption("시연용 가상 자료입니다. 스터디 사진은 생성 이미지입니다.")
     with right:
+        if READ_ONLY:
+            st.info("읽기 전용 모드입니다. 점수 반영은 Google Sheets 인증 연결 후 사용할 수 있습니다.")
+            return
         with st.container(border=True):
             st.subheader("검토 및 반영")
             if p["note"]:
@@ -536,7 +550,7 @@ def history(s, actor):
 
 def main():
     auth()
-    if not st.session_state.get("ready"):
+    if not READ_ONLY and not st.session_state.get("ready"):
         db.init()
         if MODE == "demo":
             ev.load_demo()
@@ -544,10 +558,10 @@ def main():
     page, actor = navigation()
     if msg := st.session_state.pop("flash", ""):
         st.success(msg)
-    s = sheets.client()
-    if page == "주차별 기록":
+    s = None if READ_ONLY else sheets.client()
+    if page == "주차별 기록" and not READ_ONLY:
         ledger(s, actor)
-    elif page == "반영 이력":
+    elif page == "반영 이력" and not READ_ONLY:
         history(s, actor)
     else:
         posts = db.posts()
