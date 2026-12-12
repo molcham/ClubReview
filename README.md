@@ -18,6 +18,11 @@
 
 <img height="35%" alt="스크린샷 2026-12-11 오후 2 11 07" src="https://github.com/user-attachments/assets/a39b1545-2f42-4a48-a97b-ef65017e44c5" />
 
+### 운영 대시보드 ( 현재 수정중, 읽기 모드 가능 )
+
+[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
+
+- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
 
 ## 1. 먼저 실행하기
 
@@ -41,11 +46,7 @@ python -m streamlit run app.py
 
 기본값은 가상 게시글, SQLite, 로컬 Excel, AI 꺼짐입니다. 로그인이 필요 없습니다. 승인한 실제 작업 파일은 private 아래에 저장됩니다. **주차별 기록**에서 내려받아 Excel로 열면 수식이 다시 계산됩니다. templates 폴더는 초기 양식입니다.
 
-### 운영 대시보드 ( 현재 수정중 )
 
-[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
-
-- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
 
 ## 2. Google Sheets 연결
 
