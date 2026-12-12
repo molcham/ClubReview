@@ -2,6 +2,16 @@
 
 운영진이 동아리가 운영하는 네이버 카페 글과 증빙을 한 화면에서 보고, 추천된 주차와 회원을 고쳐서 승인합니다. 점수표의 회원 행과 주차 열은 프로그램이 찾습니다. 보류하면 점수표가 그대로 유지됩니다.
 
+## 1. 운영 대시보드
+
+[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
+
+1. 운영진에게 별도로 전달된 관리자 비밀번호로 로그인합니다.
+2. **인증 게시글**에서 글을 열고 본문과 첨부 사진·PDF를 확인합니다.
+3. Google Sheets가 연결된 환경에서는 주차와 회원을 확인한 뒤 승인합니다. 읽기 전용 모드에서는 게시글과 증빙을 열람할 수 있습니다.
+
+로컬 실행과 배포 설정은 [ClubReview 사용설명서](docs/사용설명서.md)를 참고하세요.
+
 ### 실제 네이버 카페 게시글
 
 <p>
@@ -17,36 +27,6 @@
 #### 결과 확인 후 구글 시트 자동 업데이트
 
 <img height="35%" alt="스크린샷 2026-12-11 오후 2 11 07" src="https://github.com/user-attachments/assets/a39b1545-2f42-4a48-a97b-ef65017e44c5" />
-
-### 운영 대시보드 ( 현재 수정중, 읽기 모드 가능 )
-
-[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
-
-- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
-
-## 1. 먼저 실행하기
-
-Python 3.11 또는 3.12를 권장합니다. 압축을 전부 풀고 해당 폴더에서 실행하세요. 첫 설치에는 인터넷이 필요합니다.
-
-- macOS에서는 터미널에 `bash start.command`를 입력합니다. 터미널에 `cd `를 입력한 후 폴더를 끌어다 놓으면 해당 위치로 이동할 수 있습니다.
-- Windows에서는 `start.bat`을 실행합니다.
-- 브라우저가 열리지 않으면 [로컬 대시보드](http://localhost:8501)를 엽니다. 종료할 때는 터미널에서 Ctrl+C를 누릅니다.
-  - **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
-
-직접 실행하는 경우 다음 명령을 사용합니다.
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-이후의 Python 명령은 위 가상환경에서 실행합니다. Windows PowerShell에서는 `.venv\Scripts\python.exe`를 python 대신 사용할 수 있습니다.
-
-기본값은 가상 게시글, SQLite, 로컬 Excel, AI 꺼짐입니다. 로그인이 필요 없습니다. 승인한 실제 작업 파일은 private 아래에 저장됩니다. **주차별 기록**에서 내려받아 Excel로 열면 수식이 다시 계산됩니다. templates 폴더는 초기 양식입니다.
-
-
 
 ## 2. Google Sheets 연결
 
