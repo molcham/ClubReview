@@ -2,12 +2,6 @@
 
 운영진이 동아리가 운영하는 네이버 카페 글과 증빙을 한 화면에서 보고, 추천된 주차와 회원을 고쳐서 승인합니다. 점수표의 회원 행과 주차 열은 프로그램이 찾습니다. 보류하면 점수표가 그대로 유지됩니다.
 
-### 운영 대시보드
-
-[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
-
-- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
-
 ### 실제 네이버 카페 게시글
 
 <p>
@@ -46,6 +40,12 @@ python -m streamlit run app.py
 이후의 Python 명령은 위 가상환경에서 실행합니다. Windows PowerShell에서는 `.venv\Scripts\python.exe`를 python 대신 사용할 수 있습니다.
 
 기본값은 가상 게시글, SQLite, 로컬 Excel, AI 꺼짐입니다. 로그인이 필요 없습니다. 승인한 실제 작업 파일은 private 아래에 저장됩니다. **주차별 기록**에서 내려받아 Excel로 열면 수식이 다시 계산됩니다. templates 폴더는 초기 양식입니다.
+
+### 운영 대시보드 ( 현재 수정중 )
+
+[ClubReview 운영 대시보드 열기](https://clubreview.onrender.com/)
+
+- **대시보드 패스워드=lYt1B28-MCRo0-q9C_NuHP6iqr5VE3pt**
 
 ## 2. Google Sheets 연결
 
