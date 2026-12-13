@@ -87,6 +87,7 @@ def back(msg=""):
     st.rerun()
 
 
+# 운영진 로그인 화면
 def auth():
     pw = os.getenv("ADMIN_PASSWORD", "")
     if not pw and (
@@ -152,7 +153,7 @@ def crawl_health():
                 ]
             )
 
-
+# 왼쪽 사이드바 UI
 def navigation():
     with st.sidebar:
         label("MOBI   /   CLUB")
@@ -217,7 +218,7 @@ def navigation():
             st.rerun()
     return page, actor.strip()
 
-
+#실제 인증 게시물 목록
 def inbox(posts):
     label("REVIEW INBOX　 /　 " + COHORT)
     st.title("인증 게시글")
@@ -315,7 +316,7 @@ def show_files(p):
             "파일 다운로드", raw, file_name=a["name"], key="dl" + p["id"] + str(i)
         )
 
-
+# 조,주차,회원 선택,반영 미리보기,승인,보류 버튼
 def editor(s, p, actor, kind, data):
     key = (p["id"] + p["rev"] if p else "manual") + kind
     choices = roster(kind)
@@ -368,6 +369,7 @@ def editor(s, p, actor, kind, data):
     if not marks or not week:
         return
     snapshot_key = "seen_" + key
+    # 승인 버튼을 누르기 직전에 본 표와 현재 시트 값을 비교해 재확인이 필요한지 판단한다.
     snapshot = st.session_state.get(snapshot_key)
     rows = sheets.plan(s, kind, week, marks)
     st.session_state[snapshot_key] = (week, marks.copy(), rows)
@@ -402,6 +404,10 @@ def editor(s, p, actor, kind, data):
         back(f"{TABS[kind]} {week}주차 {len(marks)}명의 값을 확인했습니다.")
 
 
+
+
+
+# 게시글 상세 화면
 def detail(s, p, actor):
     if st.button("← 게시글 목록"):
         back()
@@ -501,7 +507,7 @@ def ledger(s, actor):
     with st.expander("미제출 등 게시글이 없는 기록 직접 입력"):
         editor(s, None, actor, kind, dict(week=None, yes=[], no=[], warnings=[]))
 
-
+# 반영 이력 화면 
 def history(s, actor):
     st.title("반영 이력")
     items = db.history()
@@ -546,6 +552,10 @@ def history(s, actor):
                 ):
                     review.release(d["id"], actor, reason)
                     st.rerun()
+
+
+
+# 어떤 화면을 열지 결정하는 메인 메서드
 
 
 def main():
