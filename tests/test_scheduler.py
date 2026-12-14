@@ -69,7 +69,7 @@ def item(board="task", pid="one", body="본문"):
 
 
 def test_weekly_schedule():
-    assert utc_cron() == "10 11 * * 0"
+    assert utc_cron() == "0 15 * * 0"
     assert utc_cron("mon", "00:10") == "10 15 * * 0"
     assert utc_cron("sat", "23:59") == "59 14 * * 6"
     with pytest.raises(ValueError):
@@ -124,10 +124,10 @@ def test_partial_is_not_success(monkeypatch, failed_code):
     monkeypatch.setattr(crawl, "discover", lambda page, url, limit: {})
     original = crawl.collect_board
 
-    def collect(page, board, result, limit):
+    def collect(page, board, result, limit, *, new_only):
         if board == "tech":
             raise CrawlFailure(failed_code)
-        original(page, board, result, limit)
+        original(page, board, result, limit, new_only=new_only)
 
     monkeypatch.setattr(crawl, "collect_board", collect)
     assert crawl.run() == 1
@@ -185,6 +185,41 @@ def test_per_article_failure_counts_and_no_sheet_access(monkeypatch):
         assert b["changed"] == 0 and b["unchanged"] == 1
     assert all(p["stage"] == "hold" for p in db.posts())
     sheet.assert_not_called()
+
+
+def test_new_only_skips_saved_posts_before_opening_and_reports_no_new_posts(monkeypatch):
+    fake_browser(monkeypatch)
+    links = {
+        "1": "https://cafe.naver.com/test/1",
+        "2": "https://cafe.naver.com/test/2",
+    }
+    url = os.environ["BOARD_TASK_URL"]
+    existing = item(pid=crawl.digest(url.encode())[:14] + "-1")
+    db.remember(existing, [])
+    db.hold(db.posts()[0], "검토 메모", "운영진")
+    before = db.posts()[0]
+    monkeypatch.setattr(
+        crawl, "discover", lambda page, url, limit: links if url.endswith("=task") else {}
+    )
+    read = Mock(side_effect=lambda page, board, pid, link: (item(board, pid), []))
+    monkeypatch.setattr(crawl, "read_post", read)
+
+    assert crawl.run(new_only=True) == 0
+    read.assert_called_once()
+    assert read.call_args.args[-1] == links["2"]
+    attempt = db.crawl_summary()["last_success"]
+    assert attempt["new_only"] is True
+    task = attempt["boards"]["task"]
+    assert task["discovered"] == 2
+    assert task["collected"] == task["skipped_existing"] == 1
+    assert next(p for p in db.posts() if p["id"] == existing["id"]) == before
+
+    read.reset_mock()
+    assert crawl.run(new_only=True) == 0
+    read.assert_not_called()
+    attempt = db.crawl_summary()["last_success"]
+    assert attempt["boards"]["task"]["status"] == "no_new_posts"
+    assert attempt["boards"]["tech"]["status"] == "empty"
 
 
 def test_rechecks_old_posts_and_reports_scan_limit(monkeypatch):
@@ -365,6 +400,45 @@ def test_dashboard_shows_attempt_and_success_separately(monkeypatch):
     assert any("마지막 전체 성공:" in c for c in captions)
     assert any(second in c for c in captions) and any(first in c for c in captions)
     assert app.table[0].value.iloc[0]["상태"].startswith("로그인 만료")
+
+
+def test_hosted_dashboard_button_requires_login_and_collects_new_only(monkeypatch, tmp_path):
+    import subprocess
+    import sys
+
+    from streamlit.testing.v1 import AppTest
+
+    from club import config, sheets
+
+    monkeypatch.setattr(config, "MODE", "live")
+    monkeypatch.setattr(config, "DB", "configured-for-test")
+    session = tmp_path / "hosted-session.json"
+    monkeypatch.setattr(config, "NAVER_SESSION", session)
+    monkeypatch.setattr(sheets, "client", lambda: None)
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-password")
+    monkeypatch.setenv("REMOTE_UI", "1")
+    monkeypatch.setenv("READ_ONLY", "0")
+    launch = Mock(return_value=SimpleNamespace(returncode=0))
+    monkeypatch.setattr(subprocess, "run", launch)
+
+    dashboard = AppTest.from_file(str(config.ROOT / "app.py"), default_timeout=20).run()
+    assert all(btn.label != "새 카페 글 수집" for btn in dashboard.button)
+    dashboard.session_state["auth"] = True
+    dashboard.run()
+    assert next(btn for btn in dashboard.button if btn.label == "새 카페 글 수집").disabled
+
+    session.touch()
+    dashboard.run()
+    next(btn for btn in dashboard.button if btn.label == "새 카페 글 수집").click().run()
+    assert not dashboard.error and not dashboard.exception
+    launch.assert_called_once()
+    assert launch.call_args.args[0] == [
+        sys.executable,
+        "-m",
+        "club.crawl",
+        "--new-only",
+        "--require-database",
+    ]
 
 
 def test_attachment_login_redirect_is_auth_failure():

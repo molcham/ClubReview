@@ -32,6 +32,7 @@ SINK = os.getenv("SINK", "local")
 IDS = {k: os.getenv(k.upper() + "_ID", "") for k in ("task", "study", "members")}
 DB = os.getenv("DATABASE_URL", "")
 PRIVATE = Path(os.getenv("CLUB_HOME", ROOT / "private"))
+NAVER_SESSION = Path(os.getenv("NAVER_SESSION_FILE", PRIVATE / "naver.json"))
 if MODE not in ("demo", "live") or SINK not in ("local", "google"):
     raise ValueError("MODE / SINK 설정 오류")
 

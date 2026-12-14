@@ -16,11 +16,11 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from . import storage as db
-from .config import BOARDS, CFG, MODE, PRIVATE, ReviewError, digest
-from .crawl_status import MESSAGES, CrawlFailure
+from .config import BOARDS, CFG, MODE, ReviewError, digest
+from .config import NAVER_SESSION as SESSION
+from .crawl_status import ALREADY_RUNNING_EXIT, MESSAGES, CrawlFailure
 from .notify import auth_incident
 
-SESSION = Path(os.getenv("NAVER_SESSION_FILE", PRIVATE / "naver.json"))
 TITLE = ".ArticleTitle .title_text,.title_text,.tit-box .title,h3.tit"
 AUTHOR = ".ArticleWriterProfile .nickname,.WriterInfo .nickname,.nick_box .nickname,.p-nick"
 DATE = ".article_info .date,.ArticleWriterProfile .date,.date.posted,.view-count + .date,.date"
@@ -363,6 +363,7 @@ def board_result():
         collected=0,
         changed=0,
         unchanged=0,
+        skipped_existing=0,
         images=0,
         pdfs=0,
         failed=0,
@@ -370,7 +371,7 @@ def board_result():
     )
 
 
-def collect_board(page, board, result, max_pages):
+def collect_board(page, board, result, max_pages, *, new_only=False):
     url = os.getenv("BOARD_" + board.upper() + "_URL") or CFG["boards"].get(board, "")
     if not allowed(url, True):
         raise CrawlFailure("config_error")
@@ -378,11 +379,16 @@ def collect_board(page, board, result, max_pages):
     result["discovered"] = len(links)
     if getattr(links, "truncated", False):
         result["failures"].append(dict(code="scan_limit"))
-    # Recheck known older posts as well, so edits beyond the list window are detected.
     targets = {digest(url.encode())[:14] + "-" + n: link for n, link in links.items()}
-    for p in db.posts():
-        if p["board"] == board and p["id"] not in targets and allowed(p["url"], True):
-            targets[p["id"]] = p["url"]
+    if new_only and targets:
+        existing = db.post_ids()
+        targets = {pid: link for pid, link in targets.items() if pid not in existing}
+        result["skipped_existing"] = len(links) - len(targets)
+    if not new_only:
+        # Recheck known older posts so edits beyond the list window are detected.
+        for p in db.posts():
+            if p["board"] == board and p["id"] not in targets and allowed(p["url"], True):
+                targets[p["id"]] = p["url"]
     for pid, link in targets.items():
         try:
             post, files = read_post(page, board, pid, link)
@@ -410,7 +416,12 @@ def collect_board(page, board, result, max_pages):
                 ):
                     result["failures"].append(dict(post_id=pid, code="asset_error"))
         sleep(1)
-    result["status"] = "partial" if result["failures"] else "success" if targets else "empty"
+    if result["failures"]:
+        result["status"] = "partial"
+    elif targets:
+        result["status"] = "success"
+    else:
+        result["status"] = "no_new_posts" if links else "empty"
 
 
 def verify_login(ctx, browser):
@@ -527,7 +538,7 @@ def save_login():
             browser.close()
 
 
-def run(login=False, trigger="manual", require_database=False):
+def run(login=False, trigger="manual", require_database=False, *, new_only=False):
     if login:
         save_login()
         return 0
@@ -535,9 +546,9 @@ def run(login=False, trigger="manual", require_database=False):
     with db.crawl_lock() as acquired:
         if not acquired:
             print(json.dumps(dict(status="already_running")))
-            return 1
+            return ALREADY_RUNNING_EXIT
         rid = db.start_crawl(trigger)
-        detail = dict(boards={b: board_result() for b in BOARDS}, reason="")
+        detail = dict(boards={b: board_result() for b in BOARDS}, reason="", new_only=new_only)
         status = "failed"
         try:
             if MODE != "live" or (require_database and not db.DB):
@@ -572,7 +583,7 @@ def run(login=False, trigger="manual", require_database=False):
                     for board, result in detail["boards"].items():
                         result["started"] = db.now()
                         try:
-                            collect_board(page, board, result, max_pages)
+                            collect_board(page, board, result, max_pages, new_only=new_only)
                         except Exception as exc:
                             result["status"] = failure_code(exc, "structure_changed")
                             result["failures"].append(dict(code=result["status"]))
@@ -582,7 +593,7 @@ def run(login=False, trigger="manual", require_database=False):
                 finally:
                     browser.close()
             results = list(detail["boards"].values())
-            healthy = sum(r["status"] in ("success", "empty") for r in results)
+            healthy = sum(r["status"] in ("success", "empty", "no_new_posts") for r in results)
             status = (
                 "success"
                 if healthy == len(results)
@@ -610,6 +621,7 @@ def run(login=False, trigger="manual", require_database=False):
                     run_id=rid,
                     status=status,
                     reason=detail["reason"],
+                    new_only=new_only,
                     notification=detail["notification"],
                     boards={
                         b: {k: v for k, v in r.items() if k != "failures"}
@@ -629,6 +641,9 @@ def main():
         "--trigger", choices=["manual", "scheduled", "verification"], default="manual"
     )
     parser.add_argument("--require-database", action="store_true")
+    parser.add_argument(
+        "--new-only", action="store_true", help="아직 저장되지 않은 게시글만 수집"
+    )
     args = parser.parse_args()
 
     def interrupted(signum, frame):
@@ -639,7 +654,9 @@ def main():
         if args.action == "verify-login":
             verify_pending_login()
             return 0
-        return run(args.action == "login", args.trigger, args.require_database)
+        return run(
+            args.action == "login", args.trigger, args.require_database, new_only=args.new_only
+        )
     except KeyboardInterrupt:
         print(MESSAGES["interrupted"])
     except ReviewError as exc:

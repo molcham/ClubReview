@@ -2,9 +2,12 @@
 
 from .config import ReviewError
 
+ALREADY_RUNNING_EXIT = 3
+
 MESSAGES = {
     "success": "정상 수집",
     "empty": "빈 게시판",
+    "no_new_posts": "새 글 없음",
     "partial": "일부 수집 실패",
     "failed": "수집 실패",
     "running": "수집 중 (종료 기록이 없으면 실행 중단 여부 확인)",

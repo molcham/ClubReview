@@ -112,6 +112,11 @@ def posts():
     )
 
 
+def post_ids():
+    with transaction() as q:
+        return {pid for (pid,) in q("SELECT id FROM posts WHERE space=?", SPACE)}
+
+
 def blob(asset):
     with transaction() as q:
         return bytes(q("SELECT content FROM files WHERE hash=?", asset["hash"]).fetchone()[0])

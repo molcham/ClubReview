@@ -17,6 +17,7 @@ from club.config import (
     IDS,
     LABEL,
     MODE,
+    NAVER_SESSION,
     ROOT,
     SINK,
     STATUS,
@@ -26,6 +27,7 @@ from club.config import (
     nickname,
     roster,
 )
+from club.crawl_status import ALREADY_RUNNING_EXIT
 from club.crawl_status import MESSAGES as CRAWL_MESSAGES
 
 st.set_page_config(page_title="모비클럽 · 인증 관리", page_icon="📘", layout="wide")
@@ -139,6 +141,7 @@ def crawl_health():
                 run["started"]
                 + " · "
                 + CRAWL_MESSAGES.get(run["status"], run["status"])
+                + (" · 새 글만 수집" if run.get("new_only") else "")
                 + " · "
                 + run["id"]
             )
@@ -151,6 +154,7 @@ def crawl_health():
                         "수집": r["collected"],
                         "신규·변경": r["changed"],
                         "동일": r["unchanged"],
+                        "기존 글 제외": r.get("skipped_existing", 0),
                         "사진": r["images"],
                         "PDF": r["pdfs"],
                         "실패 글": r["failed"],
@@ -163,6 +167,41 @@ def crawl_health():
                     for b, r in run.get("boards", {}).items()
                 ]
             )
+
+
+def manual_crawl():
+    remote = os.getenv("REMOTE_UI") == "1"
+    setup = ""
+    if remote and not DB:
+        setup = "수동 수집을 사용하려면 Supabase 연결을 설정하세요."
+    elif not NAVER_SESSION.is_file():
+        setup = "수동 수집을 사용하려면 배포 담당자가 네이버 세션을 설정해야 합니다."
+    clicked = st.button("새 카페 글 수집", width="stretch", disabled=bool(setup))
+    if setup:
+        st.caption(setup)
+    if not clicked:
+        return
+
+    command = [sys.executable, "-m", "club.crawl", "--new-only"]
+    if remote:
+        command.append("--require-database")
+    with st.spinner("세 게시판에서 새 글을 찾는 중입니다."):
+        try:
+            result = subprocess.run(
+                command, check=False, cwd=ROOT, capture_output=True, text=True, timeout=600
+            )
+        except subprocess.TimeoutExpired:
+            message = "시간이 초과되었습니다. 게시판별 수집 결과를 확인하세요."
+        else:
+            if result.returncode == 0:
+                message = "새 글 확인 완료. 게시판별 수집 결과를 확인하세요."
+            elif result.returncode == ALREADY_RUNNING_EXIT:
+                message = "이미 수집 중입니다. 완료 후 목록을 새로고침하세요."
+            else:
+                message = "수집에 실패한 항목이 있습니다. 게시판별 결과와 사유를 확인하세요."
+    st.session_state.report = message
+    back()
+
 
 # 왼쪽 사이드바 UI
 def navigation():
@@ -187,27 +226,8 @@ def navigation():
             actor = st.text_input("검토자 이름", os.getenv("OPERATOR", "운영지원팀"))
         if st.button("목록 새로고침", width="stretch"):
             back()
-        if (
-            not READ_ONLY
-            and MODE == "live"
-            and os.getenv("REMOTE_UI") != "1"
-            and st.button("카페 글 수집", width="stretch")
-        ):
-            with st.spinner("게시판 확인 중"):
-                r = subprocess.run(
-                    [sys.executable, "-m", "club.crawl"],
-                    check=False,
-                    cwd=ROOT,
-                    capture_output=True,
-                    text=True,
-                    timeout=600,
-                )
-                st.session_state.report = (
-                    "수집 완료. 게시판별 수집 결과를 확인하세요."
-                    if not r.returncode
-                    else "전체 성공하지 못했습니다. 게시판별 수집 결과와 실패 사유를 확인하세요."
-                )
-                back()
+        if not READ_ONLY and MODE == "live":
+            manual_crawl()
         if st.session_state.get("report"):
             st.text(st.session_state.report)
         if AI_CONFIG_ERROR:
