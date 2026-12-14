@@ -1,5 +1,6 @@
 private/
 .env
+.env.example
 *.pem
 *service*.json
 __pycache__/
