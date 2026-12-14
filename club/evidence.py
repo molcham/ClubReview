@@ -96,7 +96,7 @@ def extract(p, kind):
     pdfs = [a for a in p["assets"] if a["type"] == "pdf"]
     if kind == "tech" and not images:
         warnings.append("인증 사진이 없습니다.")
-    if kind in ("mentor", "buddy") and not pdfs:
+    if kind == "mentor" and not pdfs:
         warnings.append("보고서 PDF가 없습니다.")
     papers = []
     for a in pdfs:
@@ -123,12 +123,6 @@ def extract(p, kind):
         no=[n for n in roster(kind) if n in no - yes],
         warnings=list(dict.fromkeys(warnings)),
         papers=papers,
-    )
-
-
-def infer_kind(p):
-    return (
-        "buddy" if p["board"] == "mentor" and "친바" in p["title"] + p["body"] else p["board"]
     )
 
 
@@ -232,7 +226,7 @@ def analyze(p):
     mode = os.getenv("AI_MODE", "off")
     provider = ai_provider()
     key, model = ai_settings(mode, provider)
-    data = extract(p, infer_kind(p))
+    data = extract(p, p["board"])
     text = json.dumps(
         dict(
             title=p["title"],

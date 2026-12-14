@@ -18,9 +18,9 @@ def approve(s, p, kind, week, marks, actor, note="", preview=None):
         n not in roster(kind) or type(v) is not int or v not in (0, 1) for n, v in marks.items()
     ):
         raise ReviewError("대상 또는 값 오류")
-    if kind in ("mentor", "buddy") and len({TEAM[n] for n in marks}) > 1:
+    if kind == "mentor" and len({TEAM[n] for n in marks}) > 1:
         raise ReviewError("한 조씩 확인하세요.")
-    if p and kind not in (["mentor", "buddy"] if p["board"] == "mentor" else [p["board"]]):
+    if p and kind != p["board"]:
         raise ReviewError("게시판과 기록 종류가 다릅니다.")
     if not p and not note.strip():
         raise ReviewError("직접 입력 근거가 필요합니다.")
@@ -62,6 +62,10 @@ def retry(s, eid):
             return
         pid, raw = row
         d = json.loads(raw)
+        if d["kind"] not in TABS:
+            raise ReviewError(
+                "이전 활동의 전송 대기 건입니다. 시트와 이력을 확인한 뒤 대기를 해제하세요."
+            )
         sheets.sync(s, d)
         d["verified"] = db.now()
         q("UPDATE events SET stage='done',detail=? WHERE id=?", db.dump(d), eid)

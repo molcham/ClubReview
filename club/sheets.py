@@ -110,7 +110,7 @@ def grid(s, kind):
         name = at(row, 1)
         if name not in roster(kind):
             continue
-        expected = TEAM[name] if kind in ("buddy", "mentor") else COHORT
+        expected = TEAM[name] if kind == "mentor" else COHORT
         if name in result or at(row, 0) != expected:
             raise ReviewError("중복 이름 또는 기수·조 불일치")
         result[name] = [(f"{chr(67 + i)}{index}", at(row, i + 2)) for i in range(7)]

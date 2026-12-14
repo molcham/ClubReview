@@ -54,6 +54,8 @@ STAGE = {
     "done": "반영 완료",
     "released": "대기 해제",
 }
+HISTORY_LABEL = {**LABEL, "buddy": "친바 참여 (이전 기록)"}
+HISTORY_STATUS = {**STATUS, "buddy": ("불참", "참여")}
 DEST = "Google Sheets" if SINK == "google" else "로컬 Excel"
 READ_ONLY = os.getenv("READ_ONLY", "0") == "1"
 AI = os.getenv("AI_MODE", "off")
@@ -337,7 +339,7 @@ def show_files(p):
 def editor(s, p, actor, kind, data):
     key = (p["id"] + p["rev"] if p else "manual") + kind
     choices = roster(kind)
-    if kind in ("mentor", "buddy"):
+    if kind == "mentor":
         teams = list(dict.fromkeys(TEAM.values()))
         suggested = {TEAM[n] for n in data["yes"] + data["no"]}
         team = st.selectbox(
@@ -452,17 +454,9 @@ def detail(s, p, actor):
                 st.info("반영 이력에서 세부 기록을 확인하세요.")
                 for d in db.history():
                     if d["post"] == p["id"] and d.get("marks"):
-                        st.write(LABEL[d["kind"]], d["week"], "주차", d["marks"])
+                        st.write(HISTORY_LABEL[d["kind"]], d["week"], "주차", d["marks"])
                 return
-            kind = ev.infer_kind(p)
-            if p["board"] == "mentor":
-                kind = st.selectbox(
-                    "기록 종류",
-                    ["mentor", "buddy"],
-                    index=int(kind == "buddy"),
-                    format_func=LABEL.get,
-                    key="kind" + p["id"],
-                )
+            kind = p["board"]
             data = ev.extract(p, kind)
             if p["ai"]:
                 a = p["ai"]
@@ -543,14 +537,14 @@ def history(s, actor):
             if d.get("url"):
                 st.link_button("원문", d["url"], key="link" + d["id"])
             if "kind" in d:
-                st.write(LABEL[d["kind"]], d["week"], "주차")
+                st.write(HISTORY_LABEL[d["kind"]], d["week"], "주차")
                 st.table(
                     [
                         {
                             "회원": n,
                             "셀": r["cell"],
                             "기존": "빈칸" if r["before"] in ("", None) else str(r["before"]),
-                            "요청": STATUS[d["kind"]][r["value"]],
+                            "요청": HISTORY_STATUS[d["kind"]][r["value"]],
                         }
                         for n, r in d["rows"].items()
                     ]
@@ -560,9 +554,12 @@ def history(s, actor):
             if d.get("reason"):
                 plain(d["reason"])
             if pending:
-                if st.button("시트 확인 및 재시도", key=d["id"]):
-                    review.retry(s, d["id"])
-                    st.rerun()
+                if d["kind"] in TABS:
+                    if st.button("시트 확인 및 재시도", key=d["id"]):
+                        review.retry(s, d["id"])
+                        st.rerun()
+                else:
+                    st.info("이전 활동의 전송 대기 건입니다. 시트를 확인한 뒤 아래에서 대기를 해제하세요.")
                 reason = st.text_input(
                     "시트를 직접 확인한 경우 해제 사유 입력", key="reason" + d["id"]
                 )

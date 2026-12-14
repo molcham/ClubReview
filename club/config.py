@@ -16,19 +16,16 @@ TABS = {
     "task": "엔지",
     "tech": "기술 스터디",
     "mentor": "멘토멘티",
-    "buddy": "친바 기록",
 }
 LABEL = {
     "task": "과제 제출",
     "tech": "기술 스터디",
     "mentor": "멘토멘티 출결",
-    "buddy": "친바 참여",
 }
 STATUS = {
     "task": ("미제출", "제출"),
     "tech": ("결석", "출석"),
     "mentor": ("결석", "출석"),
-    "buddy": ("불참", "참여"),
 }
 MODE = os.getenv("MODE", "demo")
 SINK = os.getenv("SINK", "local")

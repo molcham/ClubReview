@@ -31,8 +31,8 @@ def post(n):
 def test_fixtures():
     assert len(db.posts()) == 11
     assert ev.extract(post(8), "tech")["yes"] == config.roster("tech")
-    assert not ev.extract(post(9), "buddy")["warnings"]
-    assert "PDF" in ev.extract(post(10), "buddy")["warnings"][0]
+    assert not ev.extract(post(9), "mentor")["warnings"]
+    assert "PDF" in ev.extract(post(10), "mentor")["warnings"][0]
     assert ev.pdf_page(db.blob(post(10)["assets"][0]), 0)[1] == 1
     assert ev.image_preview(db.blob(post(8)["assets"][0])).width > 400
 
@@ -47,7 +47,7 @@ def test_ambiguous():
 def test_every_post_and_cross_board():
     s = sheets.Local()
     for p in db.posts():
-        k = ev.infer_kind(p)
+        k = p["board"]
         if p["id"] == "demo-10":
             db.hold(p, "보고서 확인", "테스터")
             continue
@@ -55,10 +55,9 @@ def test_every_post_and_cross_board():
         review.approve(s, p, k, d["week"], dict.fromkeys(d["yes"], 1), "검토자")
     assert len([e for e in db.history() if e["stage"] == "done"]) == 10
     assert [v[0][1] for v in sheets.grid(s, "task").values()] == [1] * 7 + [None] * 2
-    for k in ["tech", "task", "buddy"]:
+    for k in ["tech", "task", "mentor"]:
         assert sheets.grid(s, k)["김모비"][0][1] == 1
-    assert sheets.grid(s, "mentor")["김모비"][0][1] is None
-    assert sheets.grid(s, "buddy")["이모비"][0][1] is None
+    assert sheets.grid(s, "mentor")["이모비"][0][1] is None
     review.approve(s, None, "mentor", 2, {"김모비": 0}, "검토자", "결석 확인")
     assert sheets.grid(s, "mentor")["김모비"][1][1] == 0
     ev.load_demo()
@@ -84,7 +83,7 @@ def test_conflict_and_repeat():
     "k,w,m",
     [
         ("tech", 1, {"손개발": 1}),
-        ("buddy", 2, {"손개발": 1, "김개발": 1}),
+        ("mentor", 2, {"손개발": 1, "김개발": 1}),
         ("task", 8, {"김모비": 1}),
         ("task", 1, {"김모비": -1}),
     ],
@@ -104,7 +103,7 @@ def test_retry_after_lost_response():
 
     s.write = lost
     with pytest.raises(TimeoutError):
-        review.approve(s, post(9), "buddy", 1, {"김모비": 1}, "담당")
+        review.approve(s, post(9), "mentor", 1, {"김모비": 1}, "담당")
     assert post(9)["stage"] == "pending"
     eid = db.history()[0]["id"]
     review.retry(s, eid)
@@ -150,7 +149,7 @@ def test_google_contract(monkeypatch):
 
     g.http.get.side_effect = get
     g.http.post.side_effect = send
-    review.approve(g, post(9), "buddy", 1, dict.fromkeys(config.NAMES[:3], 1), "담당")
+    review.approve(g, post(9), "mentor", 1, dict.fromkeys(config.NAMES[:3], 1), "담당")
     assert g.http.post.call_count == 1 and post(9)["stage"] == "done"
 
 
