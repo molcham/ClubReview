@@ -18,4 +18,4 @@ RUN mkdir -p private && chown clubreview:clubreview private
 USER clubreview
 ENV REMOTE_UI=1 CRAWL_HEADLESS=0
 EXPOSE 8501
-CMD ["xvfb-run","-a","python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true"]
+CMD ["sh", "-c", "exec python -m streamlit run app.py --server.address=0.0.0.0 --server.port=${PORT:-8501} --server.headless=true"]

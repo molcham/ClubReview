@@ -169,14 +169,16 @@ def crawl_health():
                 ]
             )
 
-
+# 수동 실행 크롤러
 def manual_crawl():
     remote = os.getenv("REMOTE_UI") == "1"
     setup = ""
+
     if remote and not DB:
         setup = "수동 수집을 사용하려면 Supabase 연결을 설정하세요."
     elif not NAVER_SESSION.is_file():
         setup = "수동 수집을 사용하려면 배포 담당자가 네이버 세션을 설정해야 합니다."
+
     clicked = st.button("새 카페 글 수집", width="stretch", disabled=bool(setup))
     if setup:
         st.caption(setup)
@@ -186,10 +188,18 @@ def manual_crawl():
     command = [sys.executable, "-m", "club.crawl", "--new-only"]
     if remote:
         command.append("--require-database")
+        if os.getenv("CRAWL_HEADLESS", "1") == "0":
+            command = ["xvfb-run", "-a", *command]
+
     with st.spinner("세 게시판에서 새 글을 찾는 중입니다."):
         try:
             result = subprocess.run(
-                command, check=False, cwd=ROOT, capture_output=True, text=True, timeout=600
+                command,
+                check=False,
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=600,
             )
         except subprocess.TimeoutExpired:
             message = "시간이 초과되었습니다. 게시판별 수집 결과를 확인하세요."
@@ -211,9 +221,14 @@ def manual_crawl():
                     ]
                     if report["reason"]:
                         failures.append(CRAWL_MESSAGES[report["reason"]])
-                    message = "\n".join(failures) or "수집에 실패했습니다. 게시판별 결과를 확인하세요."
+                    message = (
+                        "\n".join(failures)
+                        or "수집에 실패했습니다. 게시판별 결과를 확인하세요."
+                    )
+
     st.session_state.report = message
     back()
+
 
 
 # 왼쪽 사이드바 UI
