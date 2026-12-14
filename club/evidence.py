@@ -144,11 +144,55 @@ def visual(img):
     )
 
 
+class AIAnalysisError(ReviewError):
+    pass
+
+
+def ai_http_reason(response):
+    try:
+        error = response.json()["error"]
+        code = error.get("code")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        code = None
+    status = response.status_code
+    if status == 401:
+        return "배포 환경의 OpenAI API 키가 유효한지 확인하세요."
+    if status == 403:
+        return "OpenAI 프로젝트의 API 키 권한과 모델 접근 설정을 확인하세요."
+    if status == 404 or code == "model_not_found":
+        return "OpenAI 프로젝트에서 설정한 모델을 사용할 수 있는지 확인하세요."
+    if status == 429:
+        if code in (
+            "insufficient_quota",
+            "credit_balance_exhausted",
+            "organization_spend_limit_exceeded",
+            "project_spend_limit_exceeded",
+            "api_key_spend_limit_exceeded",
+            "organization_usage_limit_exceeded",
+        ):
+            return "OpenAI API 크레딧과 프로젝트 사용 한도를 확인하세요."
+        return "OpenAI API 호출 한도에 도달했습니다. 잠시 후 다시 시도하세요."
+    if code in (
+        "invalid_image",
+        "invalid_image_format",
+        "image_too_large",
+        "invalid_image_url",
+    ):
+        return (
+            "OpenAI가 이미지 요청을 거절했습니다. 첨부를 확인하거나 AI_MODE=text로 시도하세요."
+        )
+    if status == 400:
+        return "설정한 모델의 이미지 입력과 구조화 응답 지원 여부를 확인하세요."
+    if status >= 500:
+        return "OpenAI 서버 오류입니다. 잠시 후 다시 시도하세요."
+    return "OpenAI API 요청 상태를 확인하세요."
+
+
 def analyze(p):
     mode = os.getenv("AI_MODE", "off")
     key = os.getenv("OPENAI_API_KEY")
     if mode not in ("text", "vision") or not key:
-        raise ReviewError("AI 설정과 키를 확인하세요.")
+        raise AIAnalysisError("AI 설정과 OpenAI API 키를 확인하세요.")
     data = extract(p, infer_kind(p))
     text = json.dumps(
         dict(
@@ -182,25 +226,45 @@ def analyze(p):
         required=list(props),
         additionalProperties=False,
     )
-    r = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": "Bearer " + key},
-        json=dict(
-            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
-            store=False,
-            messages=[
-                dict(role="system", content=prompt),
-                dict(role="user", content=content),
-            ],
-            response_format=dict(
-                type="json_schema",
-                json_schema=dict(name="evidence", strict=True, schema=schema),
-            ),
+    payload = dict(
+        model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+        store=False,
+        messages=[
+            dict(role="system", content=prompt),
+            dict(role="user", content=content),
+        ],
+        response_format=dict(
+            type="json_schema",
+            json_schema=dict(name="evidence", strict=True, schema=schema),
         ),
-        timeout=50,
     )
-    r.raise_for_status()
-    result = json.loads(r.json()["choices"][0]["message"]["content"])
+    try:
+        r = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json=payload,
+            timeout=50,
+        )
+        r.raise_for_status()
+    except requests.HTTPError as exc:
+        response = exc.response
+        if response is None:
+            raise AIAnalysisError("OpenAI API 요청이 실패했습니다.") from None
+        raise AIAnalysisError(
+            f"AI 분석 실패 (OpenAI HTTP {response.status_code}). {ai_http_reason(response)}"
+        ) from None
+    except requests.RequestException:
+        raise AIAnalysisError(
+            "OpenAI API에 연결하지 못했습니다. 잠시 후 다시 시도하세요."
+        ) from None
+    try:
+        result = json.loads(r.json()["choices"][0]["message"]["content"])
+        if not isinstance(result, dict) or not props.keys() <= result.keys():
+            raise ValueError()
+    except (ValueError, TypeError, KeyError, IndexError):
+        raise AIAnalysisError(
+            "OpenAI가 분석 결과를 반환하지 않았습니다. 원문을 직접 검토하세요."
+        ) from None
     if len(content) == 1:
         result["people"] = None
     result["mode"] = mode

@@ -268,10 +268,16 @@ def inbox(posts):
                 :20
             ]
             if st.button(f"현재 목록에서 {len(targets)}건 전송 및 분석", disabled=not targets):
-                for p in targets:
-                    with st.spinner("분석 중"):
-                        db.save_ai(p, ev.analyze(p))
-                st.rerun()
+                completed = 0
+                try:
+                    for p in targets:
+                        with st.spinner("분석 중"):
+                            db.save_ai(p, ev.analyze(p))
+                        completed += 1
+                except ev.AIAnalysisError as exc:
+                    st.error(f"{completed}건 분석 완료. {exc}")
+                else:
+                    st.rerun()
     if not filtered:
         st.info("해당 게시글이 없습니다.")
     for i, p in enumerate(filtered):
@@ -457,8 +463,12 @@ def detail(s, p, actor):
             if AI_READY:
                 consent()
                 if st.button("이 글 AI 분석"):
-                    db.save_ai(p, ev.analyze(p))
-                    st.rerun()
+                    try:
+                        db.save_ai(p, ev.analyze(p))
+                    except ev.AIAnalysisError as exc:
+                        st.error(str(exc))
+                    else:
+                        st.rerun()
             for w in data["warnings"]:
                 st.warning(clean(w))
             if data["papers"]:
