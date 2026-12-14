@@ -323,9 +323,45 @@ def collect_files(page, f, files, warnings):
         warnings.append("첨부 목록은 있으나 원본을 확보하지 못했습니다.")
 
 
+def article_frame(page, url):
+    unavailable = False
+    number = article_id(url)
+
+    def is_article_request(request):
+        target = urlparse(request.url)
+        return (
+            target.hostname == "article.cafe.naver.com"
+            and request.resource_type in ("fetch", "xhr")
+            and re.fullmatch(r"/gw/v\d+/cafes/\d+/articles/\d+/?", target.path)
+            and article_id(request.url) == number
+        )
+
+    def request_failed(request):
+        nonlocal unavailable
+        if is_article_request(request) and request.failure != "net::ERR_ABORTED":
+            unavailable = True
+
+    def response_received(response):
+        nonlocal unavailable
+        if response.status >= 400 and is_article_request(response.request):
+            unavailable = True
+
+    page.on("requestfailed", request_failed)
+    page.on("response", response_received)
+    try:
+        navigate(page, url)
+        return frame_with(page, BODY)
+    except CrawlFailure as exc:
+        if exc.code == "structure_changed" and unavailable:
+            raise CrawlFailure("article_unavailable") from None
+        raise
+    finally:
+        page.remove_listener("requestfailed", request_failed)
+        page.remove_listener("response", response_received)
+
+
 def read_post(page, board, pid, url):
-    navigate(page, url)
-    f = frame_with(page, BODY)
+    f = article_frame(page, url)
     body = f.locator(BODY).first
     title, author, date = [first_text(f, x) for x in (TITLE, AUTHOR, DATE)]
     if not title or not author or not date:
@@ -567,7 +603,8 @@ def run(login=False, trigger="manual", require_database=False, *, new_only=False
             db.save_crawl(rid, "running", detail)
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(
-                    headless=True, executable_path=os.getenv("CHROME_BIN") or None
+                    headless=os.getenv("CRAWL_HEADLESS", "1") != "0",
+                    executable_path=os.getenv("CHROME_BIN") or None,
                 )
                 try:
                     ctx = browser.new_context(storage_state=state, locale="ko-KR")
@@ -624,7 +661,7 @@ def run(login=False, trigger="manual", require_database=False, *, new_only=False
                     new_only=new_only,
                     notification=detail["notification"],
                     boards={
-                        b: {k: v for k, v in r.items() if k != "failures"}
+                        b: dict(r, failures=[f["code"] for f in r["failures"]])
                         for b, r in detail["boards"].items()
                     },
                 ),

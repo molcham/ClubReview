@@ -1,4 +1,5 @@
 import hmac
+import json
 import os
 import re
 import subprocess
@@ -198,7 +199,19 @@ def manual_crawl():
             elif result.returncode == ALREADY_RUNNING_EXIT:
                 message = "이미 수집 중입니다. 완료 후 목록을 새로고침하세요."
             else:
-                message = "수집에 실패한 항목이 있습니다. 게시판별 결과와 사유를 확인하세요."
+                try:
+                    report = json.loads(result.stdout)
+                except ValueError:
+                    message = "수집을 시작하거나 기록하지 못했습니다. 서버 연결을 확인하세요."
+                else:
+                    failures = [
+                        f"{BOARDS[b]} · {CRAWL_MESSAGES[code]}"
+                        for b, r in report["boards"].items()
+                        for code in dict.fromkeys(r["failures"])
+                    ]
+                    if report["reason"]:
+                        failures.append(CRAWL_MESSAGES[report["reason"]])
+                    message = "\n".join(failures) or "수집에 실패했습니다. 게시판별 결과를 확인하세요."
     st.session_state.report = message
     back()
 

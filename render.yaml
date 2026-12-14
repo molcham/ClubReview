@@ -5,7 +5,7 @@ services:
     name: club-review-crawl
     runtime: docker
     dockerfilePath: ./Dockerfile
-    dockerCommand: python -m club.crawl --trigger scheduled --require-database
+    dockerCommand: xvfb-run -a python -m club.crawl --trigger scheduled --require-database
     schedule: "0 15 * * 0"
     envVars:
       - key: MODE
@@ -43,7 +43,7 @@ services:
     name: club-review-dashboard
     runtime: docker
     dockerfilePath: ./Dockerfile
-    dockerCommand: python -m streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
+    dockerCommand: xvfb-run -a python -m streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
     healthCheckPath: /_stcore/health
     envVars:
       - key: PORT

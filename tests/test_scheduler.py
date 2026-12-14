@@ -286,6 +286,32 @@ def test_exception_text_and_session_not_logged(monkeypatch, capsys):
     assert "cookie-super-secret" not in db.dump(db.crawl_runs())
 
 
+def test_failed_article_request_is_distinct_from_a_missing_selector(monkeypatch):
+    listeners = {}
+    page = Mock(on=lambda event, callback: listeners.__setitem__(event, callback))
+
+    def navigate(page, url):
+        listeners["requestfailed"](
+            SimpleNamespace(
+                url="https://article.cafe.naver.com/gw/v4/cafes/1/articles/5",
+                resource_type="xhr",
+                failure="net::ERR_FAILED",
+            )
+        )
+
+    monkeypatch.setattr(crawl, "navigate", navigate)
+    monkeypatch.setattr(
+        crawl, "frame_with", Mock(side_effect=CrawlFailure("structure_changed"))
+    )
+    with pytest.raises(CrawlFailure) as exc:
+        crawl.article_frame(page, "https://cafe.naver.com/f-e/cafes/1/articles/5")
+    assert exc.value.code == "article_unavailable"
+    assert page.remove_listener.call_count == 2
+    with pytest.raises(CrawlFailure) as exc:
+        crawl.article_frame(page, "https://cafe.naver.com/f-e/cafes/1/articles/6")
+    assert exc.value.code == "structure_changed"
+
+
 @pytest.mark.skipif(os.getenv("TEST_BROWSER") != "1", reason="requires Chromium")
 def test_real_browser_gate_empty_structure_network_and_assets(monkeypatch):
     import io
@@ -439,6 +465,14 @@ def test_hosted_dashboard_button_requires_login_and_collects_new_only(monkeypatc
         "--new-only",
         "--require-database",
     ]
+    launch.return_value = SimpleNamespace(
+        returncode=1,
+        stdout=json.dumps(
+            dict(boards={"task": {"failures": ["article_unavailable"]}}, reason="")
+        ),
+    )
+    next(btn for btn in dashboard.button if btn.label == "새 카페 글 수집").click().run()
+    assert any("과제 · 네이버에서 글 본문" in line.value for line in dashboard.text)
 
 
 def test_attachment_login_redirect_is_auth_failure():

@@ -88,7 +88,7 @@ Supabase의 PostgreSQL에 글·검토 이력·첨부 바이트를 저장할 수 
 1. 전용 Supabase 프로젝트를 만들고 서버용 PostgreSQL 연결 URI를 DATABASE_URL로 지정합니다. TLS를 사용하고 비밀번호의 특수문자는 URL 인코딩합니다. 연결 환경에 맞는 직접 연결 또는 세션 풀러를 사용하세요. 최초 계정에는 스키마 생성 권한이 필요합니다. 클라이언트용 API 키는 사용하지 않습니다.
 2. 앱 또는 수집기를 실행하면 club_private 스키마에 posts, files, events를 만듭니다. 이 스키마를 공개 API에 노출하지 마세요. 운영용 DB 권한은 필요한 범위로 제한하세요.
 3. 로컬 운영이면 여기까지입니다. 웹 서버를 별도로 띄울 경우 로컬 수집기와 서버에 같은 MODE, SINK=google, 문서 ID 세 개, DATABASE_URL을 설정합니다. 네이버 로그인 세션은 클라우드 수집 작업과 수동 수집 버튼을 제공하는 웹 서비스에 런타임 시크릿 파일로 주입합니다. 서버에는 Google 키를 GOOGLE_SERVICE_JSON 환경 변수로 주입하거나 JSON을 읽기 전용 마운트합니다.
-4. Docker 실행 예시는 아래와 같습니다. 이미지는 Python·Playwright Chromium을 포함하며 기본 명령은 대시보드입니다. 클라우드 예약 작업은 동일 이미지에서 `python -m club.crawl`을 실행하고 종료합니다. 웹에서는 목록을 새로고침합니다. Supabase는 DB를 담당하고 Streamlit은 별도 Python 서버에서 실행됩니다.
+4. Docker 실행 예시는 아래와 같습니다. 이미지는 Python·Playwright Chromium과 가상 화면을 포함하며 기본 명령은 대시보드입니다. 클라우드 예약 작업은 동일 이미지에서 `xvfb-run -a python -m club.crawl`을 실행하고 종료합니다. 웹에서는 목록을 새로고침합니다. Supabase는 DB를 담당하고 Streamlit은 별도 Python 서버에서 실행됩니다.
 
 ```sh
 docker build -t club-review .

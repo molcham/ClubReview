@@ -6,7 +6,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
     TZ=Asia/Seoul
 COPY requirements.txt .
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 \
+    && apt-get install -y --no-install-recommends libatomic1 xvfb xauth \
     && pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium \
     && chmod -R a+rX /opt/playwright \
@@ -16,6 +16,6 @@ RUN apt-get update \
 COPY --chown=clubreview:clubreview . .
 RUN mkdir -p private && chown clubreview:clubreview private
 USER clubreview
-ENV REMOTE_UI=1
+ENV REMOTE_UI=1 CRAWL_HEADLESS=0
 EXPOSE 8501
-CMD ["python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true"]
+CMD ["xvfb-run","-a","python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true"]
