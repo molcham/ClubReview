@@ -57,7 +57,16 @@ STAGE = {
 DEST = "Google Sheets" if SINK == "google" else "로컬 Excel"
 READ_ONLY = os.getenv("READ_ONLY", "0") == "1"
 AI = os.getenv("AI_MODE", "off")
-AI_READY = not READ_ONLY and AI in ("text", "vision") and bool(os.getenv("OPENAI_API_KEY"))
+AI_PROVIDER = ev.ai_provider()
+AI_READY = False
+AI_CONFIG_ERROR = ""
+if not READ_ONLY and AI != "off":
+    try:
+        ev.ai_settings(AI, AI_PROVIDER)
+    except ev.AIAnalysisError as exc:
+        AI_CONFIG_ERROR = str(exc)
+    else:
+        AI_READY = True
 
 
 def plain(text):
@@ -199,6 +208,8 @@ def navigation():
                 back()
         if st.session_state.get("report"):
             st.text(st.session_state.report)
+        if AI_CONFIG_ERROR:
+            st.warning(f"AI 분석 설정을 확인하세요. {AI_CONFIG_ERROR}")
         st.caption(
             ("PostgreSQL" if DB else "SQLite")
             if READ_ONLY
@@ -292,7 +303,7 @@ def inbox(posts):
 
 def consent():
     st.caption(
-        "실행 시 OpenAI에 제목·작성자·본문과 PDF 추출문 일부를 보냅니다. "
+        f"실행 시 {AI_PROVIDER.name}에 제목·작성자·본문과 PDF 추출문 일부를 보냅니다. "
         + ("사진과 PDF 첫 장도 최대 4장 전송합니다. " if AI == "vision" else "")
         + "외부 전송 허용 여부를 확인하세요. 호출 비용이 발생할 수 있습니다."
     )

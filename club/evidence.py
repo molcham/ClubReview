@@ -4,6 +4,7 @@ import json
 import os
 import re
 import threading
+from typing import NamedTuple
 
 import requests
 from PIL import Image, ImageOps
@@ -148,7 +149,48 @@ class AIAnalysisError(ReviewError):
     pass
 
 
-def ai_http_reason(response):
+class AIProvider(NamedTuple):
+    name: str
+    url: str
+    key_env: str
+    model_env: str
+
+
+AI_PROVIDERS = {
+    "openai": AIProvider(
+        "OpenAI", "https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY", "OPENAI_MODEL"
+    ),
+    "baze": AIProvider(
+        "BAZE",
+        "https://factchat-cloud.mindlogic.ai/v1/gateway/chat/completions/",
+        "BAZE_API_KEY",
+        "BAZE_MODEL",
+    ),
+}
+
+
+def ai_provider():
+    return AI_PROVIDERS.get(os.getenv("AI_PROVIDER", "openai").strip().lower())
+
+
+def ai_settings(mode, provider):
+    if mode not in ("text", "vision"):
+        raise AIAnalysisError("AI_MODE를 text 또는 vision으로 설정하세요.")
+    if provider is None:
+        raise AIAnalysisError("AI_PROVIDER를 openai 또는 baze로 설정하세요.")
+    key = os.getenv(provider.key_env, "").strip()
+    if not key:
+        raise AIAnalysisError(f"{provider.key_env}를 설정하세요.")
+    default_model = "gpt-4.1-mini" if provider.name == "OpenAI" else ""
+    model = os.getenv(provider.model_env, default_model).strip()
+    if not model:
+        raise AIAnalysisError(
+            f"{provider.name} 모델 목록의 ID를 {provider.model_env}에 설정하세요."
+        )
+    return key, model
+
+
+def ai_http_reason(response, provider):
     try:
         error = response.json()["error"]
         code = error.get("code")
@@ -156,11 +198,11 @@ def ai_http_reason(response):
         code = None
     status = response.status_code
     if status == 401:
-        return "배포 환경의 OpenAI API 키가 유효한지 확인하세요."
+        return f"배포 환경의 API 키({provider.key_env}) 값과 발급처를 확인하세요."
     if status == 403:
-        return "OpenAI 프로젝트의 API 키 권한과 모델 접근 설정을 확인하세요."
+        return f"{provider.name}의 API 키 권한과 모델 접근 설정을 확인하세요."
     if status == 404 or code == "model_not_found":
-        return "OpenAI 프로젝트에서 설정한 모델을 사용할 수 있는지 확인하세요."
+        return f"{provider.name}에서 {provider.model_env}에 지정한 모델을 사용할 수 있는지 확인하세요."
     if status == 429:
         if code in (
             "insufficient_quota",
@@ -170,29 +212,26 @@ def ai_http_reason(response):
             "api_key_spend_limit_exceeded",
             "organization_usage_limit_exceeded",
         ):
-            return "OpenAI API 크레딧과 프로젝트 사용 한도를 확인하세요."
-        return "OpenAI API 호출 한도에 도달했습니다. 잠시 후 다시 시도하세요."
+            return f"{provider.name} API 크레딧과 프로젝트 사용 한도를 확인하세요."
+        return f"{provider.name} API 호출 한도에 도달했습니다. 잠시 후 다시 시도하세요."
     if code in (
         "invalid_image",
         "invalid_image_format",
         "image_too_large",
         "invalid_image_url",
     ):
-        return (
-            "OpenAI가 이미지 요청을 거절했습니다. 첨부를 확인하거나 AI_MODE=text로 시도하세요."
-        )
+        return f"{provider.name}에서 이미지 요청을 거절했습니다. 첨부를 확인하거나 AI_MODE=text로 시도하세요."
     if status == 400:
         return "설정한 모델의 이미지 입력과 구조화 응답 지원 여부를 확인하세요."
     if status >= 500:
-        return "OpenAI 서버 오류입니다. 잠시 후 다시 시도하세요."
-    return "OpenAI API 요청 상태를 확인하세요."
+        return f"{provider.name} 서버 오류입니다. 잠시 후 다시 시도하세요."
+    return f"{provider.name} API 요청 상태를 확인하세요."
 
 
 def analyze(p):
     mode = os.getenv("AI_MODE", "off")
-    key = os.getenv("OPENAI_API_KEY")
-    if mode not in ("text", "vision") or not key:
-        raise AIAnalysisError("AI 설정과 OpenAI API 키를 확인하세요.")
+    provider = ai_provider()
+    key, model = ai_settings(mode, provider)
     data = extract(p, infer_kind(p))
     text = json.dumps(
         dict(
@@ -227,8 +266,7 @@ def analyze(p):
         additionalProperties=False,
     )
     payload = dict(
-        model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
-        store=False,
+        model=model,
         messages=[
             dict(role="system", content=prompt),
             dict(role="user", content=content),
@@ -238,24 +276,28 @@ def analyze(p):
             json_schema=dict(name="evidence", strict=True, schema=schema),
         ),
     )
+    if provider.name == "OpenAI":
+        payload["store"] = False
     try:
         r = requests.post(
-            "https://api.openai.com/v1/chat/completions",
+            provider.url,
             headers={"Authorization": "Bearer " + key},
             json=payload,
             timeout=50,
+            allow_redirects=False,
         )
         r.raise_for_status()
     except requests.HTTPError as exc:
         response = exc.response
         if response is None:
-            raise AIAnalysisError("OpenAI API 요청이 실패했습니다.") from None
+            raise AIAnalysisError(f"{provider.name} API 요청이 실패했습니다.") from None
         raise AIAnalysisError(
-            f"AI 분석 실패 (OpenAI HTTP {response.status_code}). {ai_http_reason(response)}"
+            f"AI 분석 실패 ({provider.name} HTTP {response.status_code}). "
+            + ai_http_reason(response, provider)
         ) from None
     except requests.RequestException:
         raise AIAnalysisError(
-            "OpenAI API에 연결하지 못했습니다. 잠시 후 다시 시도하세요."
+            f"{provider.name} API에 연결하지 못했습니다. 잠시 후 다시 시도하세요."
         ) from None
     try:
         result = json.loads(r.json()["choices"][0]["message"]["content"])
@@ -263,7 +305,7 @@ def analyze(p):
             raise ValueError()
     except (ValueError, TypeError, KeyError, IndexError):
         raise AIAnalysisError(
-            "OpenAI가 분석 결과를 반환하지 않았습니다. 원문을 직접 검토하세요."
+            f"{provider.name}에서 분석 결과를 반환하지 않았습니다. 원문을 직접 검토하세요."
         ) from None
     if len(content) == 1:
         result["people"] = None
