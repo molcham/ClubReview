@@ -1,7 +1,7 @@
 import streamlit as st
 
-from club import evidence as ev
-from club import storage as db
+from club.repositories import storage as db
+from club.services import evidence as ev
 
 
 def render_attachments(p):

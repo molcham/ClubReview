@@ -1,9 +1,9 @@
 import streamlit as st
 
 from club import config
-from club import storage as db
-from club.crawl_command import crawl_setup_message, run_new_only_crawl
-from club.crawl_status import MESSAGES as CRAWL_MESSAGES
+from club.crawler.command import crawl_setup_message, run_new_only_crawl
+from club.crawler.status import MESSAGES as CRAWL_MESSAGES
+from club.repositories import storage as db
 from club.ui.common import return_to_list
 
 

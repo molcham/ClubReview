@@ -6,8 +6,8 @@ from urllib.parse import urlparse
 import pytest
 from playwright.sync_api import sync_playwright
 
-from club import crawl
 from club.config import ROOT
+from club.crawler import runner as crawl
 
 
 def test_urls():

@@ -9,8 +9,8 @@ from typing import NamedTuple
 import requests
 from PIL import Image, ImageOps
 
-from . import storage as db
-from .config import COHORT, NAMES, ROOT, ReviewError, roster
+from club.config import COHORT, NAMES, ROOT, ReviewError, roster
+from club.repositories import storage as db
 
 pdf_lock = threading.Lock()
 

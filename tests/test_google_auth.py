@@ -7,9 +7,9 @@ from dotenv import dotenv_values
 from google.auth.exceptions import DefaultCredentialsError
 from google.auth.transport.requests import AuthorizedSession
 
-from club import google_auth as auth
-from club import sheets
 from club.config import ReviewError
+from club.integrations import google_auth as auth
+from club.integrations import sheets
 
 
 @pytest.fixture(autouse=True)

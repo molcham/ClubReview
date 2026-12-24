@@ -1,8 +1,8 @@
 import streamlit as st
 
 from club import config
-from club import evidence as ev
-from club import storage as db
+from club.repositories import storage as db
+from club.services import evidence as ev
 from club.ui.common import clean_text, render_label
 from club.ui.components.ai_notice import render_ai_notice
 from club.ui.labels import STAGE
