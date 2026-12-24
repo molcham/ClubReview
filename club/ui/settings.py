@@ -1,7 +1,8 @@
 import os
 from dataclasses import dataclass
 
-from club import config, evidence
+from club import config
+from club.services import evidence
 
 
 @dataclass(frozen=True)

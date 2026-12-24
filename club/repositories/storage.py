@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .config import DB, HOME, SPACE, ReviewError, digest
+from club.config import DB, HOME, SPACE, ReviewError, digest
 
 
 def now():

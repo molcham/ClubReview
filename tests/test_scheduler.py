@@ -5,10 +5,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from club import crawl, notify, review
-from club import storage as db
-from club.crawl_status import CrawlFailure
-from club.schedule import utc_cron
+from club.crawler import runner as crawl
+from club.crawler.status import CrawlFailure
+from club.operations import notify
+from club.operations.schedule import utc_cron
+from club.repositories import storage as db
+from club.services import review
 
 
 @pytest.fixture(autouse=True)
@@ -169,7 +171,7 @@ def test_per_article_failure_counts_and_no_sheet_access(monkeypatch):
         return item(board, pid), [(dict(name="photo.png", type="image"), b"image")]
 
     monkeypatch.setattr(crawl, "read_post", read)
-    from club import sheets
+    from club.integrations import sheets
 
     sheet = Mock(side_effect=AssertionError("No Google Sheets access from crawler"))
     monkeypatch.setattr(sheets, "client", sheet)
@@ -399,7 +401,8 @@ def test_dashboard_shows_attempt_and_success_separately(monkeypatch):
     import streamlit as st
     from streamlit.testing.v1 import AppTest
 
-    from club import config, sheets
+    from club import config
+    from club.integrations import sheets
 
     first = db.start_crawl("verification")
     db.save_crawl(first, "success", {"boards": {}}, finished=True)
@@ -434,7 +437,8 @@ def test_hosted_dashboard_button_requires_login_and_collects_new_only(monkeypatc
 
     from streamlit.testing.v1 import AppTest
 
-    from club import config, sheets
+    from club import config
+    from club.integrations import sheets
 
     monkeypatch.setattr(config, "MODE", "live")
     monkeypatch.setattr(config, "DB", "configured-for-test")
