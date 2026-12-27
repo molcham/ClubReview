@@ -3,9 +3,11 @@ from unittest.mock import Mock
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from club import config, review, sheets
-from club import storage as db
+from club import config
 from club.config import ReviewError
+from club.integrations import sheets
+from club.repositories import storage as db
+from club.services import review
 
 
 def test_weekly_records_and_mentor_detail_offer_only_supported_activities(monkeypatch):

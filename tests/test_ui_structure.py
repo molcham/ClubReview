@@ -2,8 +2,10 @@ from unittest.mock import Mock
 
 from streamlit.testing.v1 import AppTest
 
-from club import config, evidence, sheets
-from club import storage as db
+from club import config
+from club.integrations import sheets
+from club.repositories import storage as db
+from club.services import evidence
 from club.ui.settings import load_ui_settings
 
 

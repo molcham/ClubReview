@@ -1,7 +1,8 @@
 import streamlit as st
 
-from club import config, review
-from club import storage as db
+from club import config
+from club.repositories import storage as db
+from club.services import review
 from club.ui.common import clean_text, render_text
 from club.ui.labels import HISTORY_LABEL, HISTORY_STATUS, STAGE
 

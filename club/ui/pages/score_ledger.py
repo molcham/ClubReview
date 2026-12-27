@@ -1,6 +1,7 @@
 import streamlit as st
 
-from club import config, sheets
+from club import config
+from club.integrations import sheets
 from club.ui.components.review_form import render_review_form
 
 

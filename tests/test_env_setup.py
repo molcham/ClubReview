@@ -3,8 +3,9 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import pytest
 from dotenv import dotenv_values
 
-from club import setup_env, sheets
+from club import setup_env
 from club.config import ReviewError
+from club.integrations import sheets
 
 
 def test_password_setup_encodes_special_characters_and_keeps_other_settings(

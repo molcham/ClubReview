@@ -4,8 +4,8 @@ import subprocess
 import sys
 
 from club import config
-from club.crawl_status import ALREADY_RUNNING_EXIT
-from club.crawl_status import MESSAGES as CRAWL_MESSAGES
+from club.crawler.status import ALREADY_RUNNING_EXIT
+from club.crawler.status import MESSAGES as CRAWL_MESSAGES
 
 
 def crawl_setup_message():

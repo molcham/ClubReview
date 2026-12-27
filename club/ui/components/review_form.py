@@ -1,7 +1,9 @@
 import streamlit as st
 
-from club import config, review, sheets
-from club import storage as db
+from club import config
+from club.integrations import sheets
+from club.repositories import storage as db
+from club.services import review
 from club.ui.common import return_to_list
 
 

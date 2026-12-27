@@ -4,8 +4,8 @@ import os
 
 import requests
 
-from . import storage as db
-from .config import SPACE
+from club.config import SPACE
+from club.repositories import storage as db
 
 
 def auth_incident(auth_failed, recovered, run_id):

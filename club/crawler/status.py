@@ -1,6 +1,6 @@
 """Stable public status codes. Never persist browser/HTTP exception text."""
 
-from .config import ReviewError
+from club.config import ReviewError
 
 ALREADY_RUNNING_EXIT = 3
 

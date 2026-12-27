@@ -1,8 +1,8 @@
 import json
 
-from . import sheets
-from . import storage as db
-from .config import SPACE, TABS, TEAM, ReviewError, roster
+from club.config import SPACE, TABS, TEAM, ReviewError, roster
+from club.integrations import sheets
+from club.repositories import storage as db
 
 
 def approve(s, p, kind, week, marks, actor, note="", preview=None):

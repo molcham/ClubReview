@@ -4,9 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from club import crawl
 from club.config import ReviewError
-from club.crawl_status import CrawlFailure
+from club.crawler import runner as crawl
+from club.crawler.status import CrawlFailure
 
 
 @pytest.fixture(autouse=True)

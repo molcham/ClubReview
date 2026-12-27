@@ -3,7 +3,7 @@ import json
 import pytest
 import requests
 
-from club import evidence as ev
+from club.services import evidence as ev
 
 
 @pytest.fixture
@@ -110,7 +110,9 @@ def test_baze_requires_its_own_credentials_without_falling_back(post, monkeypatc
 def test_dashboard_exposes_baze_action_or_missing_setting(post, monkeypatch, configured):
     from streamlit.testing.v1 import AppTest
 
-    from club import config, sheets, storage
+    from club import config
+    from club.integrations import sheets
+    from club.repositories import storage
 
     monkeypatch.setenv("ADMIN_PASSWORD", "test-password")
     monkeypatch.setenv("READ_ONLY", "0")
