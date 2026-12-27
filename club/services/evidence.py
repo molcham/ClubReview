@@ -4,6 +4,7 @@ import json
 import os
 import re
 import threading
+from collections import defaultdict
 from typing import NamedTuple
 
 import requests
@@ -56,71 +57,148 @@ def image_preview(data):
         return ImageOps.exif_transpose(img).convert("RGB")
 
 
+WEEK_PATTERN = re.compile(r"(?<!\d)(\d+)\s*주(?:차)?(?![가-힣])")
+HANGUL_WORD_PATTERN = re.compile(r"[가-힣]+")
+ATTENDANCE_PATTERN = re.compile(
+    r"(출석|참석|참여|결석|불참)\s*(?:자|인원)?\s*[:：]\s*(.*?)"
+    r"(?=(?:출석|참석|참여|결석|불참)\s*(?:자|인원)?\s*[:：]|$)"
+)
+LETTER_PATTERN = re.compile(r"[가-힣A-Za-z]")
+WHITESPACE_PATTERN = re.compile(r"\s")
+ATTENDANCE_STATUS = {
+    "출석": "present",
+    "참석": "present",
+    "참여": "present",
+    "결석": "absent",
+    "불참": "absent",
+}
+REQUIRED_ASSETS = {
+    "tech": ("image", "인증 사진이 없습니다."),
+    "mentor": ("pdf", "보고서 PDF가 없습니다."),
+}
+
+# The roster is loaded once at startup from club.json.
+HANGUL_NAMES = frozenset(n for n in NAMES if HANGUL_WORD_PATTERN.fullmatch(n))
+OTHER_NAME_PATTERNS = {
+    n: re.compile(r"(?<![가-힣])" + re.escape(n) + r"(?![가-힣])")
+    for n in NAMES if n not in HANGUL_NAMES
+}
+AUTHOR_NAMES = {COHORT + n: n for n in NAMES}
+
+
 def names_in(text):
-    return {n for n in NAMES if re.search(r"(?<![가-힣])" + n + r"(?![가-힣])", text)}
+    names = set(HANGUL_WORD_PATTERN.findall(text)).intersection(HANGUL_NAMES)
+    names.update(n for n, pattern in OTHER_NAME_PATTERNS.items() if pattern.search(text))
+    return names
 
 
-def extract(p, kind):
-    text = p["title"] + "\n" + p["body"]
-    warnings = list(p["warnings"])
-    weeks = set(map(int, re.findall(r"(?<!\d)(\d+)\s*주(?:차)?(?![가-힣])", text)))
-    week = next(iter(weeks)) if len(weeks) == 1 and weeks <= set(range(1, 8)) else None
-    if not week:
-        warnings.append("주차가 없거나 여러 주차가 보입니다. 1~7주 중 선택하세요.")
-    yes, no = set(), set()
-    if kind == "task":
-        yes = {n for n in NAMES if re.sub(r"\s", "", p["author"]) == COHORT + n}
-        if not yes:
-            warnings.append("카페 닉네임이 명단과 일치하지 않습니다.")
-    else:
-        for line in p["body"].splitlines():
-            for match in re.finditer(
-                r"(출석|참석|참여|결석|불참)\s*(?:자|인원)?\s*[:：]\s*(.*?)(?=(?:출석|참석|참여|결석|불참)\s*(?:자|인원)?\s*[:：]|$)",
-                line,
-            ):
-                found = names_in(match[2])
-                (no if match[1] in ("결석", "불참") else yes).update(found)
-                rest = match[2].replace(COHORT, "")
-                for n in found:
-                    rest = rest.replace(n, "")
-                if re.search("[가-힣A-Za-z]", rest) and rest.strip() != "없음":
-                    warnings.append("명단 외 이름이나 설명이 있습니다. 본문과 대조하세요.")
-        if not yes and not no:
-            warnings.append("본문에서 명확한 참여 명단을 찾지 못했습니다.")
+def extract_week(text, warnings):
+    weeks = {int(value) for value in WEEK_PATTERN.findall(text)}
+    if len(weeks) == 1 and weeks <= set(range(1, 8)):
+        return next(iter(weeks))
+    warnings.append("주차가 없거나 여러 주차가 보입니다. 1~7주 중 선택하세요.")
+    return None
+
+
+def extract_task_members(post, warnings):
+    author = WHITESPACE_PATTERN.sub("", post["author"])
+    member = AUTHOR_NAMES.get(author)
+    if member is None:
+        warnings.append("카페 닉네임이 명단과 일치하지 않습니다.")
+        return set(), set()
+    return {member}, set()
+
+
+def extract_study_members(post, warnings):
+    attendance = {"present": set(), "absent": set()}
+    for line in post["body"].splitlines():
+        for match in ATTENDANCE_PATTERN.finditer(line):
+            label, description = match.groups()
+            found = names_in(description)
+            attendance[ATTENDANCE_STATUS[label]].update(found)
+            rest = description.replace(COHORT, "")
+            for name in found:
+                rest = rest.replace(name, "")
+            if LETTER_PATTERN.search(rest) and rest.strip() != "없음":
+                warnings.append("명단 외 이름이나 설명이 있습니다. 본문과 대조하세요.")
+    yes, no = attendance["present"], attendance["absent"]
+    if not yes and not no:
+        warnings.append("본문에서 명확한 참여 명단을 찾지 못했습니다.")
+    return yes, no
+
+
+MEMBER_EXTRACTORS = {
+    "task": extract_task_members,
+    "tech": extract_study_members,
+    "mentor": extract_study_members,
+}
+
+
+def validate_members(yes, no, allowed, warnings):
     if yes & no:
         warnings.append("참여와 불참에 같은 사람이 있습니다.")
-    allowed = set(roster(kind))
     if (yes | no) - allowed:
         warnings.append("해당 스터디 명단 외 이름이 있습니다.")
-    images = [a for a in p["assets"] if a["type"] == "image"]
-    pdfs = [a for a in p["assets"] if a["type"] == "pdf"]
-    if kind == "tech" and not images:
-        warnings.append("인증 사진이 없습니다.")
-    if kind == "mentor" and not pdfs:
-        warnings.append("보고서 PDF가 없습니다.")
+
+
+def group_assets(assets):
+    grouped = defaultdict(list)
+    for asset in assets:
+        grouped[asset["type"]].append(asset)
+    return grouped
+
+
+def extract_reports(pdfs, participants, warnings):
     papers = []
-    for a in pdfs:
+    for asset in pdfs:
         try:
-            papers.append(pdf_text(db.blob(a)))
+            papers.append(pdf_text(db.blob(asset)))
         except Exception:
             warnings.append("PDF 텍스트 추출 실패. 원본을 확인하세요.")
-    if pdfs and (not names_in(" ".join(papers)) or names_in(" ".join(papers)) != yes):
-        warnings.append("본문 참여자와 PDF에서 찾은 이름이 다르거나 판독할 수 없습니다.")
-    ai = p.get("ai", {})
+    if pdfs:
+        reported = names_in(" ".join(papers))
+        if not reported or reported != participants:
+            warnings.append("본문 참여자와 PDF에서 찾은 이름이 다르거나 판독할 수 없습니다.")
+    return papers
+
+
+def validate_ai(ai, images, participants, week, warnings):
     if images:
         count = ai.get("people")
         if count is None:
             warnings.append("사진 인원을 직접 확인하세요. 얼굴로 회원을 식별하지 않습니다.")
-        elif count != len(yes):
-            warnings.append(f"본문 참여 {len(yes)}명과 사진 추정 {count}명이 다릅니다.")
+        elif count != len(participants):
+            warnings.append(f"본문 참여 {len(participants)}명과 사진 추정 {count}명이 다릅니다.")
     if ai.get("caution"):
         warnings.append(ai["caution"])
-    if ai and (set(ai["names"]) != yes or ai["week"] != week):
+    if ai and (set(ai["names"]) != participants or ai["week"] != week):
         warnings.append("AI와 규칙의 주차 또는 참여자 판단이 다릅니다.")
+
+
+def extract(p, kind):
+    warnings = list(p["warnings"])
+    week = extract_week(f"{p['title']}\n{p['body']}", warnings)
+    extract_members = MEMBER_EXTRACTORS.get(kind, extract_study_members)
+    yes, no = extract_members(p, warnings)
+
+    members = roster(kind)
+    validate_members(yes, no, set(members), warnings)
+
+    assets = group_assets(p["assets"])
+    images, pdfs = assets["image"], assets["pdf"]
+    requirement = REQUIRED_ASSETS.get(kind)
+    if requirement:
+        asset_type, message = requirement
+        if not assets[asset_type]:
+            warnings.append(message)
+
+    papers = extract_reports(pdfs, yes, warnings)
+    validate_ai(p.get("ai", {}), images, yes, week, warnings)
+    present, absent = yes - no, no - yes
     return dict(
         week=week,
-        yes=[n for n in roster(kind) if n in yes - no],
-        no=[n for n in roster(kind) if n in no - yes],
+        yes=[n for n in members if n in present],
+        no=[n for n in members if n in absent],
         warnings=list(dict.fromkeys(warnings)),
         papers=papers,
     )
